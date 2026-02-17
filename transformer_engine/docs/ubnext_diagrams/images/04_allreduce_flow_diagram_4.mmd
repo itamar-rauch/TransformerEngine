@@ -1,0 +1,40 @@
+graph TB
+    subgraph "Unicast (UC) - Traditional"
+        A1[GPU 0]
+        A2[GPU 1]
+        A3[GPU 2]
+        A4[GPU 3]
+
+        A1 -->|Read| A2
+        A1 -->|Read| A3
+        A1 -->|Read| A4
+
+        A2 -->|Read| A1
+        A2 -->|Read| A3
+        A2 -->|Read| A4
+
+        Note1[Each GPU reads<br/>from all others<br/>N*(N-1) reads]
+    end
+
+    subgraph "Multicast (MC) - Hardware Accelerated"
+        B1[GPU 0]
+        B2[GPU 1]
+        B3[GPU 2]
+        B4[GPU 3]
+        MC[Multicast<br/>Hardware]
+
+        B1 -.-> MC
+        B2 -.-> MC
+        B3 -.-> MC
+        B4 -.-> MC
+
+        MC -->|Broadcast| B1
+        MC -->|Broadcast| B2
+        MC -->|Broadcast| B3
+        MC -->|Broadcast| B4
+
+        Note2[Hardware broadcasts<br/>to all GPUs<br/>N writes only!]
+    end
+
+    style MC fill:#ffe1e1
+    style Note2 fill:#e1ffe1

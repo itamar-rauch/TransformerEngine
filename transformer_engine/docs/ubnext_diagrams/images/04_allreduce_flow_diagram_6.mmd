@@ -1,0 +1,32 @@
+stateDiagram-v2
+    [*] --> GridSync: cudaGridDependencySynchronize()
+
+    GridSync --> RSBarrier: Increment RS barrier flag
+    RSBarrier --> WaitRS: Wait for all ranks' RS barrier
+    WaitRS --> Compute: All ranks ready
+
+    Compute --> Reduction: Multicast read + sum
+    Reduction --> LayerNorm: Optional: fused layernorm
+    LayerNorm --> Write: Write result
+
+    Write --> ThreadFence: __threadfence()
+    ThreadFence --> SMSync: Increment SM sync counter
+
+    SMSync --> CheckLast{Last SM?}
+    CheckLast -->|No| [*]
+    CheckLast -->|Yes| SystemFence: __threadfence_system()
+
+    SystemFence --> AGBarrier: Increment AG barrier flag
+    AGBarrier --> WaitAG: Wait for all ranks' AG barrier
+    WaitAG --> [*]: Complete
+
+    note right of WaitRS
+        Ensures all ranks are ready
+        before starting reduction
+    end note
+
+    note right of WaitAG
+        Ensures all ranks have
+        written results before
+        kernel completes
+    end note

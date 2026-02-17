@@ -1,0 +1,35 @@
+flowchart TD
+    Start([ubsymm_allreduce called])
+    Start --> CheckDummy{DUMMY<br/>mode?}
+
+    CheckDummy -->|Yes| ReturnImmediate([Return input unchanged])
+    CheckDummy -->|No| CheckFusion{fuse_layernorm?}
+
+    CheckFusion --> CalcHidden[Calculate hidden_size]
+    CalcHidden --> CheckSize{tensor.numel()<br/>> 1M elements?}
+
+    CheckSize -->|Yes, Large| SimplePath[allreduce_simple]
+    CheckSize -->|No, Small| LamportPath[allreduce_lamport]
+
+    SimplePath --> CheckMC1{Multicast<br/>available?}
+    LamportPath --> CheckMC2{Multicast<br/>available?}
+
+    CheckMC1 -->|Yes| UseMC1[ubnext_allreduce_2shot_mc]
+    CheckMC1 -->|No| UseUC1[ubnext_allreduce_2shot_uc]
+
+    CheckMC2 -->|Yes| AllocOut[Allocate output tensor]
+    CheckMC2 -->|No| UseUC2[ubnext_allreduce_2shot_uc]
+
+    AllocOut --> CheckAlloc{Allocation<br/>successful?}
+    CheckAlloc -->|No| FallbackSimple[Fallback to allreduce_simple]
+    CheckAlloc -->|Yes| UseLamport[ubnext_allreduce_2shot_mc_lamport]
+
+    FallbackSimple --> UseMC1
+    UseUC2 --> Return
+    UseMC1 --> Return([Return result])
+    UseUC1 --> Return
+    UseLamport --> Return
+
+    style Start fill:#e1ffe1
+    style Return fill:#e1ffe1
+    style ReturnImmediate fill:#ffe1e1
